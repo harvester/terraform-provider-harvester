@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -27,58 +26,38 @@ import (
 )
 
 func WarnIfHotplugDiskAndRestartAfterUpdate() schema.ValidateRawResourceConfigFunc {
-	type attribute struct {
-		path  cty.Path
-		value cty.Value
+	isTrue := func(v cty.Value) bool {
+		return !v.IsNull() && v.IsKnown() && v.Type().IsPrimitiveType() && v.True()
 	}
-	return func(ctx context.Context, req schema.ValidateResourceConfigFuncRequest, resp *schema.ValidateResourceConfigFuncResponse) {
-		var (
-			attrs                    []attribute
-			has_restart_after_update bool
-			has_hot_plug             bool
-		)
 
-		// walk the config tree and look for the attributes
-		err := cty.Walk(req.RawConfig, func(p cty.Path, v cty.Value) (bool, error) {
-			if validation.PathMatches(p, cty.GetAttrPath("restart_after_update")) && v.True() {
-				has_restart_after_update = true
-				attrs = append(attrs, attribute{
-					path:  p,
-					value: v,
-				})
+	return func(_ context.Context, req schema.ValidateResourceConfigFuncRequest, resp *schema.ValidateResourceConfigFuncResponse) {
+		if req.RawConfig.Type().HasAttribute(constants.FieldVirtualMachineRestartAfterUpdate) {
+			restart := req.RawConfig.GetAttr(constants.FieldVirtualMachineRestartAfterUpdate)
+			if !isTrue(restart) {
+				return
 			}
-
-			if p.HasPrefix(cty.GetAttrPath("disk")) {
-				if len(p) == 0 {
-					return false, nil
-				}
-
-				step, ok := p[len(p)-1].(cty.GetAttrStep)
-
-				if ok && (cty.Path{step}).Equals(cty.GetAttrPath("hot_plug")) && v.True() {
-					has_hot_plug = true
-					attrs = append(attrs, attribute{
-						path:  p,
-						value: v,
-					})
-				}
-			}
-
-			return true, nil
-		})
-		if err != nil {
-			return
 		}
 
-		// generate warnings for all locations
-		if has_restart_after_update && has_hot_plug {
-			for _, a := range attrs {
-				resp.Diagnostics = append(resp.Diagnostics, diag.Diagnostic{
-					Severity:      diag.Warning,
-					Summary:       "Conflicting settings restart_after_update and hotplug enabled.",
-					Detail:        fmt.Sprintf("The setting restart_after_update forces a restart on any resource update, even pluggin in a hotplug disk %s", a.path),
-					AttributePath: a.path,
-				})
+		if req.RawConfig.Type().HasAttribute(constants.FieldVirtualMachineDisk) {
+			disks := req.RawConfig.GetAttr(constants.FieldVirtualMachineDisk)
+			if disks.IsNull() || !disks.IsKnown() {
+				return
+			}
+
+			for _, disk := range disks.AsValueSlice() {
+				if disk.IsNull() || !disk.IsKnown() {
+					continue
+				}
+
+				if disk.Type().HasAttribute(constants.FieldDiskHotPlug) && isTrue(disk.GetAttr(constants.FieldDiskHotPlug)) {
+					resp.Diagnostics = append(resp.Diagnostics, diag.Diagnostic{
+						Severity:      diag.Warning,
+						Summary:       "restart_after_update is enabled with a hot-pluggable disk",
+						Detail:        "Any update restarts the VM, including one that only attaches hot-pluggable disks.",
+						AttributePath: cty.GetAttrPath(constants.FieldVirtualMachineRestartAfterUpdate),
+					})
+					return
+				}
 			}
 		}
 	}
