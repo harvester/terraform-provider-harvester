@@ -8,6 +8,7 @@ import (
 
 	harvsterv1 "github.com/harvester/harvester/pkg/apis/harvesterhci.io/v1beta1"
 	harvesterutil "github.com/harvester/harvester/pkg/util"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -23,6 +24,44 @@ import (
 	"github.com/harvester/terraform-provider-harvester/pkg/helper"
 	"github.com/harvester/terraform-provider-harvester/pkg/importer"
 )
+
+func WarnIfHotplugDiskAndRestartAfterUpdate() schema.ValidateRawResourceConfigFunc {
+	isTrue := func(v cty.Value) bool {
+		return !v.IsNull() && v.IsKnown() && v.Type().IsPrimitiveType() && v.True()
+	}
+
+	return func(_ context.Context, req schema.ValidateResourceConfigFuncRequest, resp *schema.ValidateResourceConfigFuncResponse) {
+		if req.RawConfig.Type().HasAttribute(constants.FieldVirtualMachineRestartAfterUpdate) {
+			restart := req.RawConfig.GetAttr(constants.FieldVirtualMachineRestartAfterUpdate)
+			if !isTrue(restart) {
+				return
+			}
+		}
+
+		if req.RawConfig.Type().HasAttribute(constants.FieldVirtualMachineDisk) {
+			disks := req.RawConfig.GetAttr(constants.FieldVirtualMachineDisk)
+			if disks.IsNull() || !disks.IsKnown() {
+				return
+			}
+
+			for _, disk := range disks.AsValueSlice() {
+				if disk.IsNull() || !disk.IsKnown() {
+					continue
+				}
+
+				if disk.Type().HasAttribute(constants.FieldDiskHotPlug) && isTrue(disk.GetAttr(constants.FieldDiskHotPlug)) {
+					resp.Diagnostics = append(resp.Diagnostics, diag.Diagnostic{
+						Severity:      diag.Warning,
+						Summary:       "restart_after_update is enabled with a hot-pluggable disk",
+						Detail:        "Any update restarts the VM, including one that only attaches hot-pluggable disks.",
+						AttributePath: cty.GetAttrPath(constants.FieldVirtualMachineRestartAfterUpdate),
+					})
+					return
+				}
+			}
+		}
+	}
+}
 
 func ResourceVirtualMachine() *schema.Resource {
 	return &schema.Resource{
@@ -40,6 +79,9 @@ func ResourceVirtualMachine() *schema.Resource {
 			Update:  schema.DefaultTimeout(2 * time.Minute),
 			Delete:  schema.DefaultTimeout(5 * time.Minute),
 			Default: schema.DefaultTimeout(2 * time.Minute),
+		},
+		ValidateRawResourceConfigFuncs: []schema.ValidateRawResourceConfigFunc{
+			WarnIfHotplugDiskAndRestartAfterUpdate(),
 		},
 	}
 }
