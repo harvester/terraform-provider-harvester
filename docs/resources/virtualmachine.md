@@ -339,7 +339,7 @@ Optional:
 - `spinlocks` (Block List, Max: 1) Spinlocks allows to configure the spinlock retry attempts. (see [below for nested schema](#nestedblock--features--hyperv--spinlocks))
 - `synic` (Boolean) SyNIC enables the Synthetic Interrupt Controller. Defaults to the machine type setting.
 - `synic_timer` (Block List, Max: 1) SyNICTimer enables Synthetic Interrupt Controller Timers, reducing CPU load. Defaults to the machine type setting. (see [below for nested schema](#nestedblock--features--hyperv--synic_timer))
-- `tlb_flush` (Boolean) TLBFlush improves performances in overcommited environments. Requires vpindex. Defaults to the machine type setting.
+- `tlb_flush` (Block List, Max: 1) TLBFlush improves performances in overcommited environments. Requires vpindex. Defaults to the machine type setting. (see [below for nested schema](#nestedblock--features--hyperv--tlb_flush))
 - `vapic` (Boolean) VAPIC improves the paravirtualized handling of interrupts. Defaults to the machine type setting.
 - `vendorid` (String) VendorID sets the hypervisor vendor id, visible to the vmi. String up to twelve characters.
 - `vpindex` (Boolean) VPIndex enables the Virtual Processor Index to help windows identifying virtual processors. Defaults to the machine type setting.
@@ -360,6 +360,16 @@ Optional:
 
 - `direct` (Boolean)
 - `enabled` (Boolean)
+
+
+<a id="nestedblock--features--hyperv--tlb_flush"></a>
+### Nested Schema for `features.hyperv.tlb_flush`
+
+Optional:
+
+- `direct` (Boolean)
+- `enabled` (Boolean)
+- `extended` (Boolean)
 
 
 

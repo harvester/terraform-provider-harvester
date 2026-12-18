@@ -554,25 +554,41 @@ func (c *Constructor) parseFeatureHyperV(f any) error {
 	c.Builder.FeatureHyperVReset(features[constants.FieldFeatureHyperVReset].(bool))
 	c.Builder.FeatureHyperVRuntime(features[constants.FieldFeatureHyperVRuntime].(bool))
 
-	spinlocks, ok := features[constants.FieldFeatureHyperVSpinlocks]
+	spinlocks, ok := features[constants.FieldFeatureHyperVSpinlocks].([]any)
 	if ok {
-		err := c.parseFeatureHyperVSpinlocks(spinlocks)
-		if err != nil {
-			return err
+		for _, s := range spinlocks {
+			err := c.parseFeatureHyperVSpinlocks(s)
+			if err != nil {
+				return err
+			}
 		}
 	}
 
 	c.Builder.FeatureHyperVSyNIC(features[constants.FieldFeatureHyperVSyNIC].(bool))
 
-	synictimer, ok := features[constants.FieldFeatureHyperVSyNICTimer]
+	synictimer, ok := features[constants.FieldFeatureHyperVSyNICTimer].([]any)
 	if ok {
-		err := c.parseFeatureHyperVSyNICTimer(synictimer)
-		if err != nil {
-			return err
+		for _, s := range synictimer {
+			err := c.parseFeatureHyperVSyNICTimer(s)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	tlbflush, ok := features[constants.FieldFeatureHyperVTLBFlush].([]any)
+	if ok {
+		for _, t := range tlbflush {
+			err := c.parseFeatureHyperVTLBFlush(t)
+			if err != nil {
+				return err
+			}
 		}
 	}
 
 	c.Builder.FeatureHyperVVAPIC(features[constants.FieldFeatureHyperVVAPIC].(bool))
+	vendorid, ok := features[constants.FieldFeatureHyperVVendorId]
+	c.Builder.FeatureHyperVVendorID(ok, vendorid.(string))
 	c.Builder.FeatureHyperVVPIndex(features[constants.FieldFeatureHyperVVPIndex].(bool))
 	return nil
 }
@@ -594,6 +610,16 @@ func (c *Constructor) parseFeatureHyperVSyNICTimer(f any) error {
 	enabled := features[constants.FieldFeatureHyperVSyNICTimerEnabled].(bool)
 	direct := features[constants.FieldFeatureHyperVSyNICTimerDirect].(bool)
 	c.Builder.FeatureHyperVSyNICTimer(enabled, direct)
+	return nil
+}
+
+func (c *Constructor) parseFeatureHyperVTLBFlush(f any) error {
+	features := f.(map[string]any)
+	c.Builder.FeatureHyperVTLBFlush(
+		features[constants.FieldFeatureHyperVTLBFlushEnabled].(bool),
+		features[constants.FieldFeatureHyperVTLBFlushDirect].(bool),
+		features[constants.FieldFeatureHyperVTLBFlushExtended].(bool),
+	)
 	return nil
 }
 
@@ -656,6 +682,7 @@ func Updater(c *client.Client, ctx context.Context, vm *kubevirtv1.VirtualMachin
 	vm.Spec.Template.Spec.Domain.Devices.Disks = []kubevirtv1.Disk{}
 	vm.Spec.Template.Spec.Domain.Devices.Inputs = []kubevirtv1.Input{}
 	vm.Spec.Template.Spec.Domain.Devices.HostDevices = []kubevirtv1.HostDevice{}
+	vm.Spec.Template.Spec.Domain.Features = &kubevirtv1.Features{}
 	vm.Spec.Template.Spec.Volumes = []kubevirtv1.Volume{}
 	vm.Annotations[harvesterutil.AnnotationVolumeClaimTemplates] = "[]"
 	return newVMConstructor(c, ctx, &builder.VMBuilder{

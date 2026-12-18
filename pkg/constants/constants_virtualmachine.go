@@ -143,8 +143,12 @@ const (
 	FieldFeatureHyperVSyNICTimerEnabled = "enabled"
 	FieldFeatureHyperVSyNICTimerDirect  = "direct"
 
-	FieldFeatureHyperVTLBFlush = "tlb_flush" //enabled/disabled
-	FieldFeatureHyperVVAPIC    = "vapic"     //enabled/disabled
+	FieldFeatureHyperVTLBFlush         = "tlb_flush"
+	FieldFeatureHyperVTLBFlushEnabled  = "enabled"
+	FieldFeatureHyperVTLBFlushDirect   = "direct"
+	FieldFeatureHyperVTLBFlushExtended = "extended"
+
+	FieldFeatureHyperVVAPIC = "vapic" //enabled/disabled
 
 	FieldFeatureHyperVVendorId = "vendorid" // string, enabled if given
 

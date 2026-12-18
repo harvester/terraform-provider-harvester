@@ -153,7 +153,7 @@ Read-Only:
 - `spinlocks` (List of Object) (see [below for nested schema](#nestedobjatt--features--hyperv--spinlocks))
 - `synic` (Boolean)
 - `synic_timer` (List of Object) (see [below for nested schema](#nestedobjatt--features--hyperv--synic_timer))
-- `tlb_flush` (Boolean)
+- `tlb_flush` (List of Object) (see [below for nested schema](#nestedobjatt--features--hyperv--tlb_flush))
 - `vapic` (Boolean)
 - `vendorid` (String)
 - `vpindex` (Boolean)
@@ -174,6 +174,16 @@ Read-Only:
 
 - `direct` (Boolean)
 - `enabled` (Boolean)
+
+
+<a id="nestedobjatt--features--hyperv--tlb_flush"></a>
+### Nested Schema for `features.hyperv.tlb_flush`
+
+Read-Only:
+
+- `direct` (Boolean)
+- `enabled` (Boolean)
+- `extended` (Boolean)
 
 
 

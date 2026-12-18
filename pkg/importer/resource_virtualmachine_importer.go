@@ -485,7 +485,20 @@ func (v *VMImporter) Features() (map[string]any, error) {
 		}
 
 		if features.Hyperv.TLBFlush != nil {
-			h[constants.FieldFeatureHyperVTLBFlush] = *(features.Hyperv.TLBFlush.Enabled)
+			tf := map[string]any{}
+
+			if features.Hyperv.TLBFlush.Enabled != nil {
+				tf[constants.FieldFeatureHyperVTLBFlushEnabled] = *(features.Hyperv.TLBFlush.Enabled)
+			}
+
+			if features.Hyperv.TLBFlush.Direct != nil {
+				tf[constants.FieldFeatureHyperVTLBFlushDirect] = *(features.Hyperv.TLBFlush.Direct.Enabled)
+			}
+
+			if features.Hyperv.TLBFlush.Extended != nil {
+				tf[constants.FieldFeatureHyperVTLBFlushExtended] = *(features.Hyperv.TLBFlush.Extended.Enabled)
+			}
+			h[constants.FieldFeatureHyperVTLBFlush] = tf
 		}
 
 		if features.Hyperv.VAPIC != nil {
