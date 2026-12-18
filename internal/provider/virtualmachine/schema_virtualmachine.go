@@ -153,11 +153,30 @@ func resourceVirtualMachineFeaturesSchema() map[string]*schema.Schema {
 						},
 					},
 					constants.FieldFeatureHyperVTLBFlush: {
-						Type:     schema.TypeBool,
+						Type:     schema.TypeList,
 						Optional: true,
-						Computed: true,
+						MaxItems: 1,
 						Description: "TLBFlush improves performances in overcommited environments. " +
 							"Requires vpindex. Defaults to the machine type setting.",
+						Elem: &schema.Resource{
+							Schema: map[string]*schema.Schema{
+								constants.FieldFeatureHyperVTLBFlushEnabled: {
+									Type:     schema.TypeBool,
+									Optional: true,
+									Default:  true,
+								},
+								constants.FieldFeatureHyperVTLBFlushDirect: {
+									Type:     schema.TypeBool,
+									Optional: true,
+									Default:  true,
+								},
+								constants.FieldFeatureHyperVTLBFlushExtended: {
+									Type:     schema.TypeBool,
+									Optional: true,
+									Default:  true,
+								},
+							},
+						},
 					},
 					constants.FieldFeatureHyperVVAPIC: {
 						Type:     schema.TypeBool,

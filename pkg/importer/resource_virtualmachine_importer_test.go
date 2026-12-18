@@ -836,16 +836,19 @@ func TestVirtualMachineFeatures(t *testing.T) {
 	}
 
 	type testcase struct {
+		name     string
 		importer *VMImporter
 		expected map[string]any
 	}
 
 	testcases := []testcase{
 		{
+			name:     "no features",
 			importer: make_importer(&kubevirtv1.Features{}),
 			expected: map[string]any{},
 		},
 		{
+			name: "ACPI enabled",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					ACPI: kubevirtv1.FeatureState{
@@ -856,6 +859,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 			},
 		},
 		{
+			name: "APIC enabled",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					APIC: &kubevirtv1.FeatureAPIC{
@@ -871,6 +875,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - EVMCS",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -883,6 +888,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - Frequencies",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -895,6 +901,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - IPI",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -907,6 +914,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - Reenlightenment",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -919,6 +927,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - Relaxed",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -931,6 +940,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - Runtime",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -943,6 +953,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - Spinlocks",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -960,6 +971,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 					}}},
 		},
 		{
+			name: "HyperV - SyNIC",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -972,6 +984,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - SyNIC Timer",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -990,6 +1003,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 					}}},
 		},
 		{
+			name: "HyperV - TLB Flush",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -997,13 +1011,23 @@ func TestVirtualMachineFeatures(t *testing.T) {
 							FeatureState: kubevirtv1.FeatureState{
 								Enabled: new(true),
 							},
+							Direct: &kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
+							Extended: &kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
 						}}}),
 			expected: map[string]any{
 				constants.FieldFeatureHyperV: map[string]any{
-					constants.FieldFeatureHyperVTLBFlush: true,
-				}},
+					constants.FieldFeatureHyperVTLBFlush: map[string]any{
+						constants.FieldFeatureHyperVTLBFlushEnabled:  true,
+						constants.FieldFeatureHyperVTLBFlushDirect:   true,
+						constants.FieldFeatureHyperVTLBFlushExtended: true,
+					}}},
 		},
 		{
+			name: "HyperV - VAPIC",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -1016,6 +1040,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV - VP Index",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Hyperv: &kubevirtv1.FeatureHyperv{
@@ -1028,6 +1053,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "HyperV Passthrough",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					HypervPassthrough: &kubevirtv1.HyperVPassthrough{
@@ -1038,6 +1064,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 			},
 		},
 		{
+			name: "KVM hidden",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					KVM: &kubevirtv1.FeatureKVM{
@@ -1049,6 +1076,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 				}},
 		},
 		{
+			name: "PV Spinlock",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					Pvspinlock: &kubevirtv1.FeatureState{
@@ -1059,6 +1087,7 @@ func TestVirtualMachineFeatures(t *testing.T) {
 			},
 		},
 		{
+			name: "SMM",
 			importer: make_importer(
 				&kubevirtv1.Features{
 					SMM: &kubevirtv1.FeatureState{
@@ -1071,13 +1100,15 @@ func TestVirtualMachineFeatures(t *testing.T) {
 	}
 
 	for _, tc := range testcases {
-		features, err := tc.importer.Features()
-		if err != nil {
-			t.Errorf("Error while importing VM features")
-		}
-		if !reflect.DeepEqual(features, tc.expected) {
-			t.Errorf("Unexpected features returned: %v, expected: %v", features, tc.expected)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			features, err := tc.importer.Features()
+			if err != nil {
+				t.Errorf("Error while importing VM features")
+			}
+			if !reflect.DeepEqual(features, tc.expected) {
+				t.Errorf("Unexpected features returned: %v, expected: %v", features, tc.expected)
+			}
+		})
 	}
 }
 
