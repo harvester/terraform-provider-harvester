@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	assert "github.com/stretchr/testify/assert"
+
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -779,6 +781,332 @@ func TestVolume(t *testing.T) {
 			}
 			if hasCloudInit := len(cloudInitState) > 0; hasCloudInit != tc.wantCloudInit {
 				t.Errorf("cloud-init present = %v, want %v", hasCloudInit, tc.wantCloudInit)
+			}
+		})
+	}
+}
+
+func TestStateRunningNetworkInterfaceNoIP(t *testing.T) {
+	// Ensure that of `wait_for_lease` is set on a network interface, the state isn't reported as
+	// `ready` as long as there is no IP address
+	oldInstanceUID := "oldUid"
+	networkInterfaces := []map[string]any{
+		{
+			constants.FieldNetworkInterfaceWaitForLease: true,
+		},
+	}
+	vmi := kubevirtv1.VirtualMachineInstance{
+		ObjectMeta: metav1.ObjectMeta{
+			UID: "newUid",
+		},
+		Status: kubevirtv1.VirtualMachineInstanceStatus{
+			Phase: "Running",
+		},
+	}
+
+	vmImporter := NewVMImporter(nil, &vmi)
+	state := vmImporter.State(networkInterfaces, oldInstanceUID)
+	assert.Equal(t, state, constants.StateVirtualMachineRunning, "IP address not set results in state running")
+
+	networkInterfaces[0][constants.FieldNetworkInterfaceIPAddress] = ""
+	state = vmImporter.State(networkInterfaces, oldInstanceUID)
+	assert.Equal(t, state, constants.StateVirtualMachineRunning, "IP address set to empty string results in state running")
+
+	networkInterfaces[0][constants.FieldNetworkInterfaceIPAddress] = "123.123.123.123"
+	state = vmImporter.State(networkInterfaces, oldInstanceUID)
+	assert.Equal(t, state, constants.StateCommonReady, "IP address set to non-empty string results in state ready")
+}
+
+func TestVirtualMachineFeatures(t *testing.T) {
+	make_importer := func(features *kubevirtv1.Features) *VMImporter {
+		importer := VMImporter{
+			VirtualMachine: &kubevirtv1.VirtualMachine{
+				Spec: kubevirtv1.VirtualMachineSpec{
+					Template: &kubevirtv1.VirtualMachineInstanceTemplateSpec{
+						Spec: kubevirtv1.VirtualMachineInstanceSpec{
+							Domain: kubevirtv1.DomainSpec{
+								Features: features,
+							},
+						},
+					},
+				},
+			},
+		}
+		return &importer
+	}
+
+	type testcase struct {
+		name     string
+		importer *VMImporter
+		expected map[string]any
+	}
+
+	testcases := []testcase{
+		{
+			name:     "no features",
+			importer: make_importer(&kubevirtv1.Features{}),
+			expected: map[string]any{},
+		},
+		{
+			name: "ACPI enabled",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					ACPI: kubevirtv1.FeatureState{
+						Enabled: new(true),
+					}}),
+			expected: map[string]any{
+				constants.FieldFeatureACPI: true,
+			},
+		},
+		{
+			name: "APIC enabled",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					APIC: &kubevirtv1.FeatureAPIC{
+						FeatureState: kubevirtv1.FeatureState{
+							Enabled: new(true),
+						},
+						EndOfInterrupt: true,
+					}}),
+			expected: map[string]any{
+				constants.FieldFeatureAPIC: map[string]any{
+					constants.FieldFeatureAPICEnabled:        true,
+					constants.FieldFeatureAPICEndOfInterrupt: true,
+				}},
+		},
+		{
+			name: "HyperV - EVMCS",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						EVMCS: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVEVMCS: true,
+				}},
+		},
+		{
+			name: "HyperV - Frequencies",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						Frequencies: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVFrequencies: true,
+				}},
+		},
+		{
+			name: "HyperV - IPI",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						IPI: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVIPI: true,
+				}},
+		},
+		{
+			name: "HyperV - Reenlightenment",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						Reenlightenment: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVReenlightenment: true,
+				}},
+		},
+		{
+			name: "HyperV - Relaxed",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						Relaxed: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVRelaxed: true,
+				}},
+		},
+		{
+			name: "HyperV - Runtime",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						Runtime: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVRuntime: true,
+				}},
+		},
+		{
+			name: "HyperV - Spinlocks",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						Spinlocks: &kubevirtv1.FeatureSpinlocks{
+							FeatureState: kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
+							Retries: func() *uint32 { v := uint32(8192); return &v }(),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVSpinlocks: map[string]any{
+						constants.FieldFeatureHyperVSpinlocksEnabled: true,
+						constants.FieldFeatureHyperVSpinlocksRetries: uint32(8192),
+					}}},
+		},
+		{
+			name: "HyperV - SyNIC",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						SyNIC: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVSyNIC: true,
+				}},
+		},
+		{
+			name: "HyperV - SyNIC Timer",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						SyNICTimer: &kubevirtv1.SyNICTimer{
+							FeatureState: kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
+							Direct: &kubevirtv1.FeatureState{
+								Enabled: new(true),
+							}}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVSyNICTimer: map[string]any{
+						constants.FieldFeatureHyperVSyNICTimerEnabled: true,
+						constants.FieldFeatureHyperVSyNICTimerDirect:  true,
+					}}},
+		},
+		{
+			name: "HyperV - TLB Flush",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						TLBFlush: &kubevirtv1.TLBFlush{
+							FeatureState: kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
+							Direct: &kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
+							Extended: &kubevirtv1.FeatureState{
+								Enabled: new(true),
+							},
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVTLBFlush: map[string]any{
+						constants.FieldFeatureHyperVTLBFlushEnabled:  true,
+						constants.FieldFeatureHyperVTLBFlushDirect:   true,
+						constants.FieldFeatureHyperVTLBFlushExtended: true,
+					}}},
+		},
+		{
+			name: "HyperV - VAPIC",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						VAPIC: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVVAPIC: true,
+				}},
+		},
+		{
+			name: "HyperV - VP Index",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Hyperv: &kubevirtv1.FeatureHyperv{
+						VPIndex: &kubevirtv1.FeatureState{
+							Enabled: new(true),
+						}}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperV: map[string]any{
+					constants.FieldFeatureHyperVVPIndex: true,
+				}},
+		},
+		{
+			name: "HyperV Passthrough",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					HypervPassthrough: &kubevirtv1.HyperVPassthrough{
+						Enabled: new(true),
+					}}),
+			expected: map[string]any{
+				constants.FieldFeatureHyperVPassthrough: true,
+			},
+		},
+		{
+			name: "KVM hidden",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					KVM: &kubevirtv1.FeatureKVM{
+						Hidden: true,
+					}}),
+			expected: map[string]any{
+				constants.FieldFeatureKVM: map[string]any{
+					constants.FieldFeatureKVMHidden: true,
+				}},
+		},
+		{
+			name: "PV Spinlock",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					Pvspinlock: &kubevirtv1.FeatureState{
+						Enabled: new(true),
+					}}),
+			expected: map[string]any{
+				constants.FieldFeaturePVSpinLock: true,
+			},
+		},
+		{
+			name: "SMM",
+			importer: make_importer(
+				&kubevirtv1.Features{
+					SMM: &kubevirtv1.FeatureState{
+						Enabled: new(true),
+					}}),
+			expected: map[string]any{
+				constants.FieldFeatureSMM: true,
+			},
+		},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			features, err := tc.importer.Features()
+			if err != nil {
+				t.Errorf("Error while importing VM features")
+			}
+			if !reflect.DeepEqual(features, tc.expected) {
+				t.Errorf("Unexpected features returned: %v, expected: %v", features, tc.expected)
 			}
 		})
 	}
